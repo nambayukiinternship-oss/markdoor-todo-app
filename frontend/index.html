@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>Todo App</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+    }
+
+    input, select, button {
+      padding: 8px;
+      margin: 5px;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border: 1px solid #ccc;
+      margin-bottom: 10px;
+      border-radius: 5px;
+    }
+
+    .completed {
+      text-decoration: line-through;
+      color: gray;
+    }
+
+    .task-text {
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+  <h1>Todo App</h1>
+
+  <h2>タスク追加</h2>
+  <input id="title" placeholder="タイトル" />
+  <input id="description" placeholder="詳細" />
+  <button onclick="createTask()">追加</button>
+
+  <h2>タスク一覧</h2>
+  <select id="status" onchange="fetchTasks()">
+    <option value="all">すべて</option>
+    <option value="incomplete">未完了</option>
+    <option value="completed">完了済み</option>
+  </select>
+
+  <ul id="taskList"></ul>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000";
+
+    async function fetchTasks() {
+      const status = document.getElementById("status").value;
+      const res = await fetch(`${API_URL}/tasks?status=${status}`);
+      const tasks = await res.json();
+
+      const taskList = document.getElementById("taskList");
+      taskList.innerHTML = "";
+
+      tasks.forEach(task => {
+        const li = document.createElement("li");
+
+        li.innerHTML = `
+  <span style="${task.completed ? 'text-decoration: line-through;' : ''}">
+    ${task.title} - ${task.description || ""}
+  </span>
+  <button onclick="editTask(${task.id}, '${task.title}', '${task.description || ""}', ${task.completed})">
+    編集
+  </button>
+  <button onclick="toggleTask(${task.id})">
+    ${task.completed ? "未完了にする" : "完了にする"}
+  </button>
+  <button onclick="deleteTask(${task.id})">削除</button>
+`;
+        taskList.appendChild(li);
+      });
+    }
+
+    async function createTask() {
+      const title = document.getElementById("title").value;
+      const description = document.getElementById("description").value;
+
+      if (!title.trim()) {
+        alert("タイトルを入力してください");
+        return;
+      }
+
+      await fetch(`${API_URL}/tasks`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          title,
+          description
+        })
+      });
+
+      document.getElementById("title").value = "";
+      document.getElementById("description").value = "";
+
+      fetchTasks();
+    }
+
+    async function toggleTask(id) {
+      await fetch(`${API_URL}/tasks/${id}/toggle`, {
+        method: "PATCH"
+      });
+
+      fetchTasks();
+    }
+
+    async function deleteTask(id) {
+  if (!confirm("本当に削除しますか？")) {
+    return;
+  }
+
+  await fetch(`${API_URL}/tasks/${id}`, {
+    method: "DELETE"
+  });
+
+  fetchTasks();
+}
+
+async function editTask(id, currentTitle, currentDescription, completed) {
+  const newTitle = prompt("新しいタイトルを入力してください", currentTitle);
+
+  if (newTitle === null) {
+    return;
+  }
+
+  if (!newTitle.trim()) {
+    alert("タイトルを入力してください");
+    return;
+  }
+
+  const newDescription = prompt("新しい詳細を入力してください", currentDescription);
+
+  if (newDescription === null) {
+    return;
+  }
+
+  await fetch(`${API_URL}/tasks/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      title: newTitle,
+      description: newDescription,
+      completed: completed
+    })
+  });
+
+  fetchTasks();
+}
+
+    fetchTasks();
+  </script>
+</body>
+</html>
